@@ -84,12 +84,13 @@ function prepare(role,mesh,actor) {
   mesh.scale.setScalar(scale);
   mesh.position.set(-(box.max.x+box.min.x)*scale/2,-box.min.y*scale,0);
   if (role === 'spirit') {
+    const stepToAvin = t => T.MathUtils.smoothstep(t,10,13)-T.MathUtils.smoothstep(t,17,20);
     mesh.position.z = -(box.max.z+box.min.z)*scale/2;
     mesh.position.y -= .31;
     const pivot = new T.Group();
     pivot.add(mesh);
     return {node:pivot, pose(t) {
-      pivot.rotation.y = -.32 + .35*Math.sin(.87*t);
+      pivot.rotation.y = .28 + .31*Math.sin(.87*t) - .82*stepToAvin(t);
       pivot.rotation.z = .13*Math.sin(2*t);
       pivot.rotation.x = .22*Math.sin(t*3.4)*(t>=12 && t<=18 ? 1 : .3);
       pivot.position.x = .36;

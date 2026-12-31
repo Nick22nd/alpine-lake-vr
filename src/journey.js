@@ -203,7 +203,11 @@ export function createJourney(scene, rig) {
     seat.visible = detailed && platform > .01;
     seat.scale.setScalar(.46*platform);
     seat.position.copy(friend.root.position);
-    seat.position.y += .99;
+    seat.position.y += .96;
+    // Keep the gap between star points beneath her knees as she turns.
+    seat.rotation.y = friend.root.rotation.y + Math.PI/4;
+    seat.position.x -= .17*Math.sin(friend.root.rotation.y);
+    seat.position.z -= .17*Math.cos(friend.root.rotation.y);
 
     // Avin stands up on the ledge, then draws alongside on her own star.
     const stand = step(13,17), launch = step(22,33);
