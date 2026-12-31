@@ -160,6 +160,7 @@ export async function openViewer() {
       faces.replaceChildren(new Option('默认',''));
       for (const [name,index] of expressions) faces.add(new Option(name,index));
       details.textContent = result.name + ' · ' + (current.skeleton?.bones.length ?? 0) + ' 根骨骼 · ' + expressions.length + ' 个形变'
+        + (result.name.includes('荧-复地重天') ? ' · 来源 miHoYo，编辑 葵岚' : '')
         + (result.missing ? ' · 缺失贴图 ' + result.missing : '');
       models.selectedOptions[0].textContent = result.name;
       frame();

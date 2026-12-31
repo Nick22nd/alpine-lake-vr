@@ -3,10 +3,12 @@ import * as T from 'three';
 const roles = {
   yoimiya: { name:'宵宫', height:1.63 },
   paimon: { name:'派蒙', height:.85 },
+  traveler: { name:'荧 · 第一人称双手（miHoYo / 葵岚）' },
   spirit: { name:'兰那摩', height:.64 },
 };
 
 function identify(name) {
+  if (/荧-复地重天/.test(name)) return 'traveler';
   if (/宵宫|yoimiya/i.test(name)) return 'yoimiya';
   if (/派蒙|paimon/i.test(name)) return 'paimon';
   if (/兰[纳那]摩/.test(name)) return 'spirit';
@@ -46,7 +48,7 @@ function humanPose(mesh, actor, paimon) {
     const step = (from,to)=>T.MathUtils.smoothstep(t,from,to);
     const catchPose = step(60,65);
     const reach = step(16,19)-step(21,24);
-    const flight = step(23,26)-step(54,59);
+    const flight = step(21,24)-step(54,57);
     const surprise = step(54,56)-step(62,65);
     const breathe = Math.sin(t*2.5);
     const talking = speaker === (paimon ? '派蒙' : '宵宫') && !(t>=87.7 && t<88.9) && t<90.2;
@@ -78,7 +80,67 @@ function humanPose(mesh, actor, paimon) {
   };
 }
 
+// Retain triangles weighted to each forearm and fingers. Bake their bind pose
+// into wrist-local coordinates so the headset never intersects a face or torso.
+function travelerHands(mesh,actor) {
+  const node = new T.Group();
+  const source = mesh.geometry;
+  const bones = mesh.skeleton.bones;
+  const {skinIndex,skinWeight,position,uv} = source.attributes;
+  const arms = ['左','右'].map((side,i)=>{
+    const joint = name => bones.find(b=>b.name===side+name).getWorldPosition(new T.Vector3());
+    const elbow = joint('ひじ'), wrist = joint('手首');
+    const axis = wrist.clone().sub(elbow);
+    const scale = .36/axis.length();
+    const orient = new T.Quaternion().setFromUnitVectors(axis.normalize(),new T.Vector3(0,0,-1));
+    const selected = bones.map(b=>b.name.startsWith(side) && /手|ひじ|指/.test(b.name));
+    const keep = new Uint8Array(position.count);
+    for (let v=0;v<keep.length;v++) {
+      for (let j=4*v;j<4*v+4;j++) {
+        if (selected[skinIndex.array[j]] && skinWeight.array[j]>.04) keep[v]=1;
+      }
+    }
+    const xyz=[], coords=[], materials=[];
+    const geo = new T.BufferGeometry();
+    const point = new T.Vector3();
+    for (const g of source.groups) {
+      const start = xyz.length/3;
+      for (let j=g.start;j<g.start+g.count;j+=3) {
+        const ids = source.index.array.subarray(j,j+3);
+        if (!ids.some(v=>keep[v])) continue;
+        for (const v of ids) {
+          point.fromBufferAttribute(position,v).sub(wrist).applyQuaternion(orient).multiplyScalar(scale);
+          // Extend the sleeve below the near edge of the first-person view.
+          xyz.push(point.x,point.y,point.z+Math.max(0,point.z-.19)*1.9);
+          coords.push(uv.getX(v),uv.getY(v));
+        }
+      }
+      if (xyz.length/3===start) continue;
+      const mat = mesh.material[g.materialIndex];
+      geo.addGroup(start,xyz.length/3-start,materials.length);
+      materials.push(new T.MeshBasicMaterial({map:mat.map,side:T.DoubleSide,alphaTest:.35,toneMapped:false}));
+    }
+    if (!xyz.length) throw new Error('无法识别旅行者手部');
+    geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+    geo.setAttribute('uv',new T.Float32BufferAttribute(coords,2));
+    const arm = new T.Mesh(geo,materials);
+    node.add(arm);
+    return arm;
+  });
+  return {node,pose(t) {
+    const hold = T.MathUtils.smoothstep(t,60,65);
+    arms.forEach((arm,i)=>{
+      arm.visible = i===1 || t>=58;
+      const sign = i ? 1 : -1;
+      const hand = actor.hands[i];
+      arm.position.set(sign*.17,-.34,.4).applyQuaternion(hand.quaternion).add(hand.position);
+      arm.rotation.set(.73+.15*hold,sign*.16,sign*(1.38+1.12*hold),'YXZ');
+    });
+  }};
+}
+
 function prepare(role,mesh,actor) {
+  if (role==='traveler') return travelerHands(mesh,actor);
   const box = new T.Box3().setFromObject(mesh,true);
   const scale = roles[role].height / (box.max.y-box.min.y);
   if (!Number.isFinite(scale) || scale<=0) throw new Error('模型尺寸无效');
@@ -117,7 +179,7 @@ export function createCast(actors) {
   const dialog = document.createElement('dialog');
   dialog.className = 'cast-dialog';
   dialog.innerHTML = `<h2>角色模型</h2>
-    <p>选择宵宫、派蒙的 PMX 压缩包或兰那摩的 FBX 压缩包。文件仅在当前页面读取。</p>
+    <p>选择宵宫、派蒙、荧（复地重天）的 PMX 压缩包或兰那摩的 FBX 压缩包。文件仅在当前页面读取。</p>
     <div class="role-list"></div>
     <p role="status"></p>
     <input hidden multiple type="file" accept=".zip">
@@ -168,6 +230,7 @@ export function createCast(actors) {
           const previous = bindings.get(role);
           if (previous) {
             previous.node.removeFromParent();
+            if (role==='traveler') disposeCharacter(previous.node);
             disposeCharacter(previous.mesh);
           }
           actors[role].root.add(binding.node);
@@ -200,9 +263,27 @@ export function createCast(actors) {
     fetch('/local-models/list').then(r=>r.json()).then(entries=>load(entries.filter(entry=>identify(entry.name))))
       .catch(error=>console.warn('本机模型不可用',error));
   }
-  return (t,speaker)=>{
-    for (const binding of bindings.values()) {
-      if (binding.node.visible) binding.pose(t,speaker);
+  const target = new T.Vector3();
+  const rest = new T.Vector3(.185,-.31,.342);
+  return (t,speaker,offer)=>{
+    for (const [role,binding] of bindings) {
+      if (role!=='traveler' && binding.node.visible) binding.pose(t,speaker);
     }
+    const {hands,root} = actors.traveler;
+    const player = bindings.get('traveler');
+    hands[0].visible = !player?.node.visible && t>=58;
+    if (offer>0) {
+      const friend = bindings.get('yoimiya');
+      const wrist = friend?.node.visible && friend.mesh.skeleton.getBoneByName('右手首');
+      if (wrist) wrist.getWorldPosition(target);
+      else actors.yoimiya.arms[0].localToWorld(target.set(0,-.49,0));
+      root.worldToLocal(target);
+      const hand = hands[1];
+      hand.rotation.x = .54;
+      hand.position.copy(target).sub(rest.clone().applyQuaternion(hand.quaternion));
+      hand.position.y -= .12+1.48*(1-offer);
+      hand.position.z += .12;
+    }
+    if (player?.node.visible && root.visible) player.pose(t,speaker);
   };
 }

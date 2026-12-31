@@ -116,6 +116,7 @@ export function hillside(parent) {
 export function glider(parent) {
   const wings = group(parent);
   const hands = [];
+  const sleeves = group(parent);
   for (const side of [-1,1]) {
     for (let i=0;i<7;i++) {
       const feather = oval(wings,i%2 ? '#344361' : '#172339',side*(2.39-i*.072),.29-i*.152,-.35,.15,1.29-i*.088,.055);
@@ -123,11 +124,11 @@ export function glider(parent) {
       feather.rotation.y = side*.16;
     }
     oval(wings,gold,side*2.44,.37,-.31,.038,1.37,.031).rotation.z = -side*1.04;
-    const hand = group(wings);
+    const hand = group(sleeves);
     hands.push(hand);
     oval(hand,dark,side*.284,-.31,.62,.093,.098,.36).rotation.y = side*.29;
     oval(hand,gold,side*.244,-.31,.48,.105,.102,.035);
     oval(hand,skin,side*.185,-.31,.342,.092,.079,.129);
   }
-  return {wings,hands};
+  return {wings,hands,sleeves};
 }

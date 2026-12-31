@@ -309,12 +309,14 @@ export function createWorld(id, aboveClouds) {
     clouds.position.set(0,-6,-28);
     scene.fog = new T.FogExp2('#286198',.014);
     terrain(scene,random,true);
-    const story = createJourney(scene,rig);
-    const animate = wishingStars(scene,random,map,false);
+    const story = createJourney(scene,rig,map);
+    const animate = wishingStars(scene,random,map,false,true);
+    const finale = fireworkCanopy(scene,map,random);
     return {scene,rig,story,update(now,eye,inVR) {
       const t = story.frame(now,eye,inVR);
       dome.position.copy(rig.position);
       animate(t);
+      finale(t);
     }};
   }
   if (aboveClouds) cloudSea(scene,random);
@@ -322,8 +324,57 @@ export function createWorld(id, aboveClouds) {
   return {scene, update:meadow ? wishingStars(scene,random,map,aboveClouds) : orbit(scene,random)};
 }
 
+// Staggered gold trails around the flight path. Absolute times keep a seek
+// deterministic and give the last line a brief dark pause before the bloom.
+function fireworkCanopy(scene,map,random) {
+  const cues = [
+    [54,-6,19,-60,4],[57,-9,17,-63,5],[60,11,15,-65,5],
+    [63,-7,13,-65,4],[66,6,13,-70,6],[69,-12,16,-75,5],
+    [72,12,13,-74,5],[75,-4,15,-76,6],[77,-14,12,-73,4],
+    [80,9,13,-72,5],[82,-6,14,-76,5],[84,14,16,-78,6],
+    [88.75,3,13,-74,5],[89.27,-12,13,-75,4],[89.64,13,11,-75,4],
+  ];
+  const rays = Array.from({length:96},(_,i)=>{
+    const y = 1-2*(i+.5)/96, r = Math.sqrt(1-y*y);
+    return new vector(r*Math.cos(i*2.4),y,r*Math.sin(i*2.4)).multiplyScalar(.74+.26*random());
+  });
+  const geometry = new T.BufferGeometry();
+  const count = rays.length*9;
+  const vertices = new T.Float32BufferAttribute(new Float32Array(3*count*4),3).setUsage(T.DynamicDrawUsage);
+  const colors = new T.Float32BufferAttribute(new Float32Array(vertices.count*3),3).setUsage(T.DynamicDrawUsage);
+  geometry.setAttribute('position',vertices);
+  geometry.setAttribute('color',colors);
+  const embers = new T.Points(geometry,new T.PointsMaterial({
+    map,size:.42,transparent:true,vertexColors:true,depthWrite:false,
+    blending:T.AdditiveBlending,toneMapped:false,fog:false,
+  }));
+  embers.frustumCulled=false;
+  scene.add(embers);
+  return t=>{
+    let n = 0;
+    for(const [start,x,y,z,radius] of cues) {
+      const age=t-start;
+      if(age<0 || age>=3.4) continue;
+      for(let i=0;i<rays.length;i++) {
+        const ray=rays[i];
+        const fade=(1-T.MathUtils.smoothstep(age,1.05+(i%7)*.15,3.4))*(.84+.16*Math.cos(age*13+i));
+        for(let j=0;j<9;j++) {
+          const a=Math.max(0,age-j*.043);
+          const distance=radius*(1-Math.exp(-1.75*a));
+          vertices.setXYZ(n,x+ray.x*distance,y+ray.y*distance-.46*a*a,z+ray.z*distance);
+          const intensity=fade*(1-j/9);
+          colors.setXYZ(n++,intensity,intensity*(.68-.062*j),intensity*(j ? .04 : .28));
+        }
+      }
+    }
+    embers.visible=n>0;
+    geometry.setDrawRange(0,n);
+    if(n) vertices.needsUpdate=colors.needsUpdate=true;
+  };
+}
+
 // A rising arc, a curling turn and a short shower of cooling embers.
-function wishingStars(scene, random, map, aboveClouds) {
+function wishingStars(scene, random, map, aboveClouds, story=false) {
   const flights = Array.from({length: 39}, (_, index) => {
     const angle = index < 5 ? [-.7,-.4,-.06,.25,.63][index] : index * 2.4;
     const radius = 14 + random() * 50;
@@ -412,7 +463,7 @@ function wishingStars(scene, random, map, aboveClouds) {
     const tangent = new vector();
     return t => {
       const finaleTime = (t - 59 - (index - 27)*1.92) / 5;
-      if (finale && (finaleTime < 0 || finaleTime > 1.36)) {
+      if ((story && !finale && t>=63) || (finale && (finaleTime < 0 || finaleTime > 1.36))) {
         head.visible = core.visible = spark.visible = particles.visible = tail.visible = false;
         return;
       }
@@ -420,14 +471,15 @@ function wishingStars(scene, random, map, aboveClouds) {
       const phase = finale ? finaleTime : aboveClouds ? ((t * speed + offset) % 1) * 1.36
         : Math.max(0,t * speed * .59 + offset - .32) % 1 * 1.36;
       const burst = Math.max(0,phase - 1);
-      const size = 1 - T.MathUtils.smoothstep(burst,0,.085);
+      const visibility = story && !finale ? 1-T.MathUtils.smoothstep(t,54,63) : 1;
+      const size = visibility*(1-T.MathUtils.smoothstep(burst,0,.085));
       path(Math.min(1,phase),head.position);
       core.position.copy(head.position);
       spark.position.copy(head.position);
       spark.lookAt(0,1.6,finale ? -55 : 0);
       spark.scale.setScalar(size);
       head.material.opacity = core.material.opacity = size;
-      particles.material.opacity = 1 - T.MathUtils.smoothstep(burst,.11,.35);
+      particles.material.opacity = visibility*(1-T.MathUtils.smoothstep(burst,.11,.35));
       for (let i = 0; i < count; i++) {
         const lag = (i % 75) * .0045;
         const spread = i < 75 ? 0 : lag * .095;
