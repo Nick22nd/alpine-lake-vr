@@ -86,6 +86,7 @@ async function setupVR(renderer, resize, story) {
     enter.disabled = true;
     let session;
     try {
+      story?.unlock();
       session = await navigator.xr.requestSession('immersive-vr', {
         requiredFeatures: ['local-floor'],
       });
@@ -119,6 +120,7 @@ export function openScene(item) {
     console.error(error);
   }
 }
+
 
 
 

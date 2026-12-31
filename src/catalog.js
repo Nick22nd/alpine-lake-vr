@@ -24,7 +24,13 @@ function card(item, featured) {
   return link;
 }
 
-if (selected) {
+if (new URLSearchParams(location.search).get('scene') === 'people') {
+  document.title = '人物查看 · 浮游 VR';
+  import('./viewer.js').then(module => module.openViewer()).catch(error => {
+    document.body.textContent = '人物查看加载失败，请刷新页面。';
+    console.error(error);
+  });
+} else if (selected) {
   if (selected.id === 'wish') {
     selected.aboveClouds = new URLSearchParams(location.search).get('sky') === '1';
     const switchView = document.createElement('a');
@@ -61,6 +67,7 @@ if (selected) {
   for (const item of scenes.slice(1)) grid.append(card(item, false));
   document.querySelector('#guide').onclick = () => document.querySelector('dialog').showModal();
 }
+
 
 
 

@@ -9,7 +9,9 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort"
   },
   "dependencies": {
-    "three": "0.180.0"
+    "jszip": "^3.10.1",
+    "three": "0.180.0",
+    "three-stdlib": "^2.36.1"
   },
   "devDependencies": {
     "vite": "7.3.8"

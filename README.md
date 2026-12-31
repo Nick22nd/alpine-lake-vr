@@ -18,6 +18,14 @@
 - 想固定视角时，进入 VR 前选择「静赏云海」。
 - 时间线与镜头路径见 `src/journey.js`，角色和风之翼见 `src/companions.js`。
 
+## 配乐与人物查看
+
+故事可选原创配乐、静音或设备上的音频。音频随播放、暂停和进度条同步。个人开发服务器会读取相邻 `../YoimiyaChapter2/starflight-local.m4a`，有此文件时优先使用它。该文件为本机参考视频 68–160 秒的混合音轨。
+
+从首页进入「人物查看」可多选包含 PMX 和贴图的 ZIP。模型在浏览器中解析，刷新后需要重新导入。全身与面部可切换取景，支持旋转、骨骼叠加和形变检查。头显中使用选择键切换旋转。
+
+在本机运行 `npm run dev` 会自动列出 `../YoimiyaChapter2/` 下文件名含宵宫、派蒙或琳妮特的 ZIP。含多个 PMX 的包默认读取最大的模型。模型与视频原声位于项目之外，GitHub Pages 仅包含查看器和原创配乐。
+
 ## 开发与发布
 
 在 [source 分支](https://github.com/Nick22nd/alpine-lake-vr/tree/source) 开发和提交源码。运行 `npm run build` 后，把 `dist/` 内的文件同步到 [main 分支](https://github.com/Nick22nd/alpine-lake-vr/tree/main) 根目录，保留 `.nojekyll`。推送 `main` 后 GitHub Pages 会更新站点。
@@ -72,3 +80,4 @@ npm run dev
 - Windows Chrome 生产构建预览通过，鼠标拖动可改变视角。
 - IWER 模拟 WebXR 验证通过，覆盖进入 VR、双眼视图、头部位移、退出和重新进入。
 - USB 设备列表为空，尚未进行 PICO Space Pro 真机验证。
+

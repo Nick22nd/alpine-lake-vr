@@ -1,3 +1,4 @@
+import { createScore } from './score.js';
 import * as T from 'three';
 import { companion, glider, group, hillside } from './companions.js';
 
@@ -106,6 +107,7 @@ export function createJourney(scene, rig) {
   const second = shootingStar(scene);
   const wings = glider(rig);
   const caption = dialogue(rig);
+  const score = createScore();
   const light = new T.PointLight('#ffae44',4,6);
   rig.add(light);
   light.position.set(0,.7,-1.65);
@@ -125,6 +127,7 @@ export function createJourney(scene, rig) {
 
   const experience = document.querySelector('#experience');
   function syncControls() {
+    score.sync(time,running);
     experience.classList.toggle('playing',running);
     if (running) button.textContent = '暂停';
     else if (time === duration) button.textContent = '重温故事';
@@ -151,6 +154,7 @@ export function createJourney(scene, rig) {
       time = Math.min(duration,time + Math.min(.1,now-previous));
       if (time >= duration) toggleEnd();
     }
+    if (running) score.follow(time);
     previous = now;
     track.value = time;
     const t = time;
@@ -214,8 +218,9 @@ export function createJourney(scene, rig) {
     running = false;
     syncControls();
   }
-  return {frame, toggle};
+  return {frame, toggle, unlock:score.unlock};
 }
+
 
 
 
