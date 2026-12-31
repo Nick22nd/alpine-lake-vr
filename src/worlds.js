@@ -1,3 +1,4 @@
+import { createJourney } from './journey.js';
 import * as T from 'three';
 
 const tau = Math.PI * 2;
@@ -50,7 +51,7 @@ function sky(scene, palette, random, clouds) {
         for (let scale = 8; scale <= 512; scale *= 2) {
           density += (smoothNoise(x * scale / 2048, y * scale / 960, scale) - .5) * (8 / scale) ** .72;
         }
-        const amount = T.MathUtils.smoothstep(density + (y / 375) ** 4, .08, .68);
+        const amount = T.MathUtils.smoothstep(density + (y / 375) ** 4, .08, .68) * (1 - T.MathUtils.smoothstep(y,330,375));
         const index = (x + y * 2048) * 4;
         for (let channel = 0; channel < 3; channel++) {
           const shade = clouds[channel] * (1.15 - .5 * density);
@@ -60,7 +61,7 @@ function sky(scene, palette, random, clouds) {
     }
     ctx.putImageData(pixels, 0, 160);
   }
-  add(scene, new T.SphereGeometry(220, 64, 40), surface(ctx.canvas, { side: T.BackSide, fog: false }));
+  return add(scene, new T.SphereGeometry(220, 64, 40), surface(ctx.canvas, { side: T.BackSide, fog: false }));
 }
 
 function haloTexture() {
@@ -111,12 +112,33 @@ function instances(scene, geometry, count, place) {
 function terrain(scene, random, meadow) {
   const height = (x, z) => {
     const r = Math.hypot(x, z);
-    if (meadow) return .11 * Math.sin(x * 1.1) * Math.sin(z) - 1.8 * T.MathUtils.smoothstep(r, 8, 17) + T.MathUtils.smoothstep(r, 22, 61) * (4 + 2 * Math.sin(x * .18) + Math.cos(z * .22));
+    if (meadow) return .065 * Math.sin(x * 1.1) * Math.sin(z);
     const hills = Math.sin(x * .27) + Math.cos(z * .41) + Math.sin((x + z) * .17);
     return T.MathUtils.smoothstep(r, 1, 16) * (hills * .62 - .32)
       + T.MathUtils.smoothstep(r, 23, 68) * (6 + hills * 2.5);
   };
-  const land = new T.PlaneGeometry(170, 170, 144, 144).rotateX(-Math.PI / 2);
+  const land = meadow
+    ? new T.PlaneGeometry(24, 24, 72, 72).rotateX(-Math.PI / 2).translate(0,0,8)
+    : new T.PlaneGeometry(170, 170, 144, 144).rotateX(-Math.PI / 2);
+  if (meadow) {
+    const cliff = new T.BoxGeometry(24,32,24,36,8,36);
+    const rocks = cliff.attributes.position;
+    for (let i = 0; i < rocks.count; i++) {
+      const x = rocks.getX(i), y = rocks.getY(i), z = rocks.getZ(i);
+      const roughness = Math.min(1,(16-y)*.35);
+      rocks.setZ(i,z + roughness*(Math.sin(3*x)*.44 + Math.cos(x+y)*.21));
+      if (y === 16) rocks.setY(i,y+height(x,z+8)-.006);
+    }
+    cliff.computeVertexNormals();
+    add(scene,cliff,new T.MeshLambertMaterial({color:'#243654',flatShading:true}),0,-16,8);
+    instances(scene,new T.CylinderGeometry(.18,1.2,1,9),32,(pose,i)=>{
+      const angle = i * tau / 32;
+      const r = 75 + random()*26;
+      pose.position.set(Math.sin(angle)*r,-16,-30 + Math.cos(angle)*r);
+      pose.scale.set(7+random()*8,18+random()*11,8);
+      return '#214266';
+    });
+  }
   const points = land.attributes.position;
   for (let i = 0; i < points.count; i++) points.setY(i, height(points.getX(i), points.getZ(i)));
   land.computeVertexNormals();
@@ -139,6 +161,7 @@ function terrain(scene, random, meadow) {
     const x = radius * Math.cos(angle), z = radius * Math.sin(angle);
     pose.position.set(x, height(x,z) - .04, z);
     pose.scale.set(1, .16 + random() * .39, 1);
+    if (z < -3.94) pose.scale.setScalar(0);
     pose.rotation.set(random() * .34, angle, random() * .7 - .35);
     return random() < .5 ? '#23736d' : '#155665';
   });
@@ -148,7 +171,7 @@ function terrain(scene, random, meadow) {
   instances(scene, petals, 460 * 5, (pose, i) => {
     const angle = i % 5 * tau / 5;
     if (i % 5 === 0) {
-      const bearing = random() * tau, radius = 1 + random() * 9;
+      const bearing = random() * tau, radius = 1 + random() * 2.86;
       const x = radius * Math.cos(bearing), z = radius * Math.sin(bearing);
       flower = new vector(x, height(x,z) + .36 + random() * .16, z);
     }
@@ -268,15 +291,32 @@ export function createWorld(id, aboveClouds) {
   const sunset = id === 'tide';
   const meadow = id === 'wish';
   const palette = sunset ? ['#342963','#995b90','#ff9c69','#ffe498','#bd6474']
-    : meadow ? ['#050b27','#102459','#1979a1','#7de1f9','#20487a']
+    : meadow ? ['#050b27','#102459','#1979a1','#235891','#143867']
     : ['#050517','#1f1643','#985582','#ffd2a2','#412645'];
-  sky(scene,palette,random,sunset ? [173,86,108] : meadow ? [30,80,140] : null);
+  const dome = sky(scene,palette,random,sunset ? [173,86,108] : meadow ? [30,80,140] : null);
   scene.add(new T.HemisphereLight('#bedcff','#78547b',meadow ? 1.9 : 1.1));
   const light = new T.DirectionalLight(meadow ? '#70e2ff' : '#ffcfad', 2.3);
   light.position.set(-10,5,-4);
   scene.add(light);
   if (sunset) return {scene, update:tide(scene,map)};
   stars(scene,random,map);
+  if (meadow && !aboveClouds) {
+    const rig = new T.Group();
+    scene.add(rig);
+    const clouds = new T.Group();
+    scene.add(clouds);
+    cloudSea(clouds,random);
+    clouds.position.set(0,-6,-28);
+    scene.fog = new T.FogExp2('#286198',.014);
+    terrain(scene,random,true);
+    const story = createJourney(scene,rig);
+    const animate = wishingStars(scene,random,map,false);
+    return {scene,rig,story,update(now,eye,inVR) {
+      const t = story.frame(now,eye,inVR);
+      dome.position.copy(rig.position);
+      animate(t);
+    }};
+  }
   if (aboveClouds) cloudSea(scene,random);
   else terrain(scene,random,meadow);
   return {scene, update:meadow ? wishingStars(scene,random,map,aboveClouds) : orbit(scene,random)};
@@ -291,13 +331,22 @@ function wishingStars(scene, random, map, aboveClouds) {
     const drift = radius * (.27 + random() * .6);
     const speed = .07 + random() * .06;
     const offset = index < 5 ? [.19,.31,.10,.38,.55][index] : random();
+    const finale = !aboveClouds && index >= 27;
     const path = (u, target = new vector()) => {
+      if (finale) {
+        const side = index % 3 ? 1 : -1;
+        const x = side * (4 + index % 5 * 2.4) + side * 16 * (1-u);
+        return target.set(x, 11 + index % 4 * 2 + 24*(1-u*u), -77 - index%3*6);
+      }
       const x = Math.sin(angle) * radius + drift * (u * u - .52);
       const z = -Math.cos(angle) * radius + radius * u * .34;
-            if (aboveClouds) {
+      if (aboveClouds) {
         return target.set(x + radius * (u - .5), -9 + height * .94 * Math.sin(u * 2.56), z);
       }
-      return target.set(x, -2 + height * Math.sin(u * 2.32), z);
+      const depth = -13 - (index % 9)*9;
+      const top = 23 + height * .63;
+      const arc = Math.sin(u * 2.48);
+      return target.set(x*.65, -18 + (top+18)*arc, depth - 10*u);
     };
     const head = glow(scene,map,'#ff932f',radius * .11);
     const core = glow(scene,map,'#fff6a1',radius * .052);
@@ -321,7 +370,7 @@ function wishingStars(scene, random, map, aboveClouds) {
     for (let i = 0; i < count; i++) {
       const fraction = (i % 75) / 75;
       colors.push(1 - fraction * .8, .32 * (1 - fraction) ** 2, .035 * (1 - fraction) ** 3);
-            if (index % 3 === 0 && i < 112) {
+      if (index % 3 === 0 && i < 112) {
         // Outline a four-point star in the vertical plane facing the viewer.
         const segment = Math.floor(i / 14);
         const corner = n => {
@@ -362,13 +411,20 @@ function wishingStars(scene, random, map, aboveClouds) {
     const point = new vector();
     const tangent = new vector();
     return t => {
-      const phase = ((t * speed + offset) % 1) * 1.36;
+      const finaleTime = (t - 59 - (index - 27)*1.92) / 5;
+      if (finale && (finaleTime < 0 || finaleTime > 1.36)) {
+        head.visible = core.visible = spark.visible = particles.visible = tail.visible = false;
+        return;
+      }
+      head.visible = core.visible = spark.visible = particles.visible = tail.visible = true;
+      const phase = finale ? finaleTime : aboveClouds ? ((t * speed + offset) % 1) * 1.36
+        : Math.max(0,t * speed * .59 + offset - .32) % 1 * 1.36;
       const burst = Math.max(0,phase - 1);
       const size = 1 - T.MathUtils.smoothstep(burst,0,.085);
       path(Math.min(1,phase),head.position);
       core.position.copy(head.position);
       spark.position.copy(head.position);
-      spark.lookAt(0,1.6,0);
+      spark.lookAt(0,1.6,finale ? -55 : 0);
       spark.scale.setScalar(size);
       head.material.opacity = core.material.opacity = size;
       particles.material.opacity = 1 - T.MathUtils.smoothstep(burst,.11,.35);
@@ -398,6 +454,10 @@ function wishingStars(scene, random, map, aboveClouds) {
   });
   return t => flights.forEach(fly => fly(t));
 }
+
+
+
+
 
 
 

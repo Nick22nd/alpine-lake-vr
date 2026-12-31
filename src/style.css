@@ -143,3 +143,44 @@ dialog p { line-height: 1.85; }
   #gallery a:hover img { transform: none; }
 }
 .title a + a { margin-left: 10px; }
+.journey {
+  display: block;
+  pointer-events: auto;
+  color: #182039;
+  background: #ffe2a0;
+  border-radius: 25px;
+  padding: 11px 20px;
+}
+.journey:hover { background: #ffefbc; }
+.controls:has(input) { width: min(510px, 95%); }
+.controls input { width: 100%; accent-color: #ffdc83; cursor: pointer; }
+@media (max-width: 760px), (max-height: 540px) {
+  .title:has(.journey) { padding: 12px; }
+  .title:has(.journey) h1 { display: none; }
+  .journey { margin-top: 8px; }
+  .controls:has(input) #status { font-size: 11px; }
+}
+.subtitles {
+  position: absolute;
+  bottom: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 95%;
+  background: linear-gradient(90deg,transparent,#071326c9 18% 82%,transparent);
+  padding: 8px 5%;
+  text-align: center;
+  font-size: clamp(14px,1.5vw,21px);
+  pointer-events: none;
+  text-shadow: 0 2px 3px black;
+}
+.subtitles:empty, .playing h1, .playing .title a { display: none; }
+.playing .controls:not(:hover):not(:focus-within) {
+  opacity: .16;
+  transition: opacity .4s;
+}
+.playing .title { background: none; padding: 18px; }
+.playing .journey { background: #08132499; color: white; }
+@media (max-width: 760px) {
+  .subtitles { bottom: 26%; }
+}

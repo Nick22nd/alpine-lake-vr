@@ -17,9 +17,10 @@ function start(item) {
   renderer.xr.setReferenceSpaceType('local-floor');
   renderer.xr.setFramebufferScaleFactor(0.75);
 
-  const { scene, update } = item.id === 'lake' ? createLandscape() : createWorld(item.id, item.aboveClouds);
+  const { scene, update, rig, story } = item.id === 'lake' ? createLandscape() : createWorld(item.id, item.aboveClouds);
   const preview = new THREE.PerspectiveCamera(62, 1, 0.06, 260);
   const headset = new THREE.PerspectiveCamera(62, 1, 0.06, 260);
+  rig?.add(preview, headset);
   preview.position.y = 1.63;
   preview.rotation.order = 'YXZ';
 
@@ -55,15 +56,16 @@ function start(item) {
   resize();
   const clock = new THREE.Clock();
   renderer.setAnimationLoop(() => {
-    update(clock.getElapsedTime());
+    const eye = renderer.xr.isPresenting ? renderer.xr.getCamera().position.y || 1.63 : 1.63;
+    update(clock.getElapsedTime(), eye, renderer.xr.isPresenting);
     renderer.render(scene, renderer.xr.isPresenting ? headset : preview);
   });
 
-  setupVR(renderer, resize);
+  setupVR(renderer, resize, story);
 }
 
-async function setupVR(renderer, resize) {
-  const ready = '戴上头显后选择「进入 VR」。也可拖动预览。';
+async function setupVR(renderer, resize, story) {
+  const ready = story ? '进入 VR 将从头播放，含自动飞行。扳机暂停或继续。' : '戴上头显后选择「进入 VR」。也可拖动预览。';
   const previewOnly = '拖动可环顾。请用 PICO 浏览器打开以体验 VR。';
   status.textContent = previewOnly;
   if (!window.isSecureContext) {
@@ -88,7 +90,12 @@ async function setupVR(renderer, resize) {
         requiredFeatures: ['local-floor'],
       });
       await renderer.xr.setSession(session);
+      if (story) {
+        story.toggle(true);
+        session.addEventListener('select', () => story.toggle());
+      }
       session.addEventListener('end', () => {
+        if (story && document.querySelector('#experience').classList.contains('playing')) story.toggle();
         resize();
         status.textContent = ready;
         enter.disabled = false;
@@ -112,4 +119,7 @@ export function openScene(item) {
     console.error(error);
   }
 }
+
+
+
 
