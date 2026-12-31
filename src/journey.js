@@ -18,8 +18,9 @@ const lines = [
   [64, '', ''],
   [69, '宵宫', '原来在烟花里看烟花，是这样的啊。'],
   [76, '', ''],
-  [82, '宵宫', '谢谢你，旅行者。这个梦，我会一直记得。'],
-  [89, '', ''],
+  [87.1, '宵宫', '就像……'],
+  [88.9, '宵宫', '就像……烟花一样。'],
+  [91, '', ''],
 ];
 const duration = 92;
 const smooth = T.MathUtils.smoothstep;
@@ -220,7 +221,3 @@ export function createJourney(scene, rig) {
   }
   return {frame, toggle, unlock:score.unlock};
 }
-
-
-
-
