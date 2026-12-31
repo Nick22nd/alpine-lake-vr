@@ -1,0 +1,65 @@
+# 浮游 · VR 风景集
+
+在 PICO 浏览器打开[风景集](https://nick22nd.me/alpine-lake-vr/)，选好场景再点「进入 VR」。退出沉浸模式后，可切换场景、分享链接。《逆飞的流星》可在花坡与云海之间切换。
+
+| 场景 | 直达链接参数 |
+| --- | --- |
+| 逆飞的流星 | `?scene=wish`，云上视角用 `?scene=wish&sky=1` |
+| 星环之下 | `?scene=orbit` |
+| 潮汐之门 | `?scene=tide` |
+| 雪山湖畔 | `?scene=lake` |
+
+## 开发与发布
+
+在 [source 分支](https://github.com/Nick22nd/alpine-lake-vr/tree/source) 开发和提交源码。运行 `npm run build` 后，把 `dist/` 内的文件同步到 [main 分支](https://github.com/Nick22nd/alpine-lake-vr/tree/main) 根目录，保留 `.nojekyll`。推送 `main` 后 GitHub Pages 会更新站点。
+
+## 增加场景
+
+1. 在 `src/catalog.js` 的 `scenes` 中登记唯一的 id、中英文名称和预览仰角 pitch（弧度）。第一项作为首页主图，需要提供 description。
+2. 在 `src/worlds.js` 的 `createWorld` 中为新 id 添加分支，返回 Three.js 场景 scene 和逐帧更新函数 update，参数为累计秒数。地面高度为 0，初始朝向为负 Z 轴。
+3. 添加 `public/covers/<id>.jpg`，构建后检查首页卡片、直达链接和 VR 会话。发布时将 `dist/` 的内容同步到发布仓库根目录。
+
+## 电脑预览
+
+在此目录下使用 Node.js 20.19+ 或 22.12+。
+
+```powershell
+npm ci
+npm run dev
+```
+
+访问 [http://127.0.0.1:4173](http://127.0.0.1:4173)，用鼠标或触屏拖动观察。
+
+### 使用外层目录的静态服务器
+
+如果已经从包含 `VR/` 的父目录用 `serve` 启动了 3000 端口，在本项目目录执行 `npm ci` 和 `npm run build`，然后访问 `http://<电脑IP>:3000/VR/projects/alpine-lake/dist/`。保留结尾的斜杠，让浏览器从同目录下的 `assets/` 加载资源。
+
+项目根目录的 `index.html` 是 Vite 的开发入口。静态服务器无法将它引用的 `/src/main.js` 转换成独立可运行的浏览器代码。修改场景后重新执行 `npm run build` 即可更新静态页面。
+
+## 在 PICO Space Pro 上运行
+
+**USB 本地测试**
+
+1. 保持电脑的开发服务器运行。准备 [Android Platform-Tools](https://developer.android.com/tools/releases/platform-tools)，在 PICO 上启用开发者选项和 USB 调试，用支持数据传输的线连接电脑，并在头显上允许调试。
+2. 在电脑上执行 `adb devices`，确认头显显示为 `device`。然后执行 `adb reverse tcp:4173 tcp:4173`。连了多个设备时，使用 `adb -s <序列号> reverse tcp:4173 tcp:4173`。
+3. 在头显的 PICO 浏览器打开 `http://127.0.0.1:4173`，选择「雪山湖畔」，点击「进入 VR」。转头确认视角随头部转动，低头应能看到栈桥。测试结束后可执行 `adb reverse --remove tcp:4173`。
+
+也可以复用 3000 端口的静态服务器。执行 `adb reverse tcp:3000 tcp:3000`，然后在头显浏览器打开 `http://127.0.0.1:3000/VR/projects/alpine-lake/dist/`。
+
+**通过 HTTPS 打开**
+
+执行 `npm run build`，将生成的整个 `dist/` 目录部署到支持 HTTPS 的静态站点，再在 PICO 浏览器打开站点。WebXR 需要 HTTPS 或本机回环地址。普通局域网 IP 的 HTTP 地址只能用于 3D 预览。
+
+## 项目结构
+
+- `src/landscape.js` 生成雪山湖畔的地形、植被、栈桥和水面。
+- `src/worlds.js` 生成流星、星环和海上鸟居。首页封面取自场景渲染。
+- `src/main.js` 管理桌面预览，以及使用地面参考坐标系的 WebXR 会话。
+
+平台说明见 [PICO Space Pro 开发能力](https://developer.picoxr.com/document/discover/xr-devices/) 和 [PICO WebXR 文档](https://developer.picoxr.com/document/web/webxr/)。
+
+## 验证记录
+
+- Windows Chrome 生产构建预览通过，鼠标拖动可改变视角。
+- IWER 模拟 WebXR 验证通过，覆盖进入 VR、双眼视图、头部位移、退出和重新进入。
+- USB 设备列表为空，尚未进行 PICO Space Pro 真机验证。
