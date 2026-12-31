@@ -56,24 +56,25 @@ function humanPose(mesh, actor, paimon) {
     morph(paimon ? 'お' : 'あ',talking ? .15+.28*Math.abs(Math.sin(t*12)) : .08*surprise);
     head.rotation.copy(actor.head.rotation);
     head.rotation.y += paimon ? .32*Math.sin(t*1.1) : .08*breathe;
-    head.rotation.z = paimon ? .12*breathe : -.48*catchPose;
+    head.rotation.z = paimon ? .12*breathe : actor.head.rotation.z;
     chest.rotation.x = .022*breathe + (paimon ? .16 : .11*reach);
     for (const {index,sign,arm,elbow,rest,wrist,thigh,knee,ankle} of limbs) {
       const cue = actor.arms[index].rotation;
       const wave = index === 0 ? step(40,43)-step(48,50) : 0;
-      const lift = paimon ? sign*(.76+.21*breathe+.55*surprise) : cue.z;
+      const lift = paimon ? sign*(.49+.2*breathe+.55*surprise)+.18*Math.sin(1.7*t) : cue.z;
       arm.rotation.set(paimon ? -.27 : cue.x-.2*catchPose,0,lift-sign*rest,'XYZ');
-      elbow.rotation.x = paimon ? -.38 : -.19-.26*wave-.29*catchPose;
+      elbow.rotation.x = paimon ? -.38 : -.24-.8*wave-.45*catchPose;
       wrist.rotation.z = sign*(.06 + .33*wave*Math.sin(6*t));
-      thigh.rotation.x = paimon ? -.26+sign*.15*breathe : -1.36*flight-.92*catchPose;
-      thigh.rotation.z = paimon ? .09*sign : .32*catchPose;
-      knee.rotation.x = paimon ? .59+sign*.18*breathe : 1.19*flight+.93*catchPose;
-      ankle.rotation.x = paimon ? .37 : .17*flight;
+      if (paimon) {
+        thigh.rotation.set(-.26+sign*.15*breathe,0,.09*sign);
+        knee.rotation.x = .59+sign*.18*breathe;
+        ankle.rotation.x = .37;
+      } else {
+        thigh.rotation.copy(actor.legs[index].rotation);
+        knee.rotation.copy(actor.knees[index].rotation);
+        ankle.rotation.x = .18*flight+.12*catchPose;
+      }
     }
-    // Compensate for the simplified actor’s lower hips and the rotation around its feet.
-    mesh.position.y = mesh.userData.floor + (paimon ? 0 : .29*flight);
-    mesh.position.x = mesh.userData.center + (paimon ? 0 : .10*catchPose);
-
   };
 }
 
@@ -93,12 +94,9 @@ function prepare(role,mesh,actor) {
       pivot.rotation.y = .28 + .31*Math.sin(.87*t) - .82*stepToAvin(t);
       pivot.rotation.z = .13*Math.sin(2*t);
       pivot.rotation.x = .22*Math.sin(t*3.4)*(t>=12 && t<=18 ? 1 : .3);
-      pivot.position.x = .36;
       pivot.position.y = .12 + .045*Math.sin(2.6*t);
     }};
   }
-  mesh.userData.center = mesh.position.x;
-  mesh.userData.floor = mesh.position.y;
   mesh.frustumCulled = false;
   for (const material of mesh.material) {
     material.toneMapped = false;

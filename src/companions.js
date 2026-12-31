@@ -41,7 +41,7 @@ export function companion(parent, role) {
   const dress = yoimiya ? red : paimon ? '#fffbef' : '#933177';
   const body = group(root,0,.57);
   const head = group(body,0,.75);
-  const arms = [], legs = [];
+  const arms = [], legs = [], knees = [];
   oval(head, skin,0,0,0,.32,.32,.30);
   oval(head,hair,0,.078,-.075,.36,.36,.33);
   for (const side of [-1,1]) {
@@ -59,10 +59,13 @@ export function companion(parent, role) {
     oval(arm,skin,0,-.49,0,.077,.088,.065);
     const leg = group(body,side*.093,0);
     legs.push(leg);
-    oval(leg,skin,0,-.21,0,.072,.24,.075);
-    oval(leg,dark,0,-.425,0,.081,.125,.079);
-    oval(leg,dark,0,-.509,.046,.089,.065,.13);
-    oval(leg,gold,0,-.373,0,.084,.02,.082);
+    const knee = group(leg,0,-.275);
+    knees.push(knee);
+    oval(leg,skin,0,-.135,0,.072,.168,.075);
+    oval(knee,skin,0,-.043,0,.069,.103,.072);
+    oval(knee,dark,0,-.15,0,.081,.125,.079);
+    oval(knee,dark,0,-.234,.046,.089,.065,.13);
+    oval(knee,gold,0,-.098,0,.084,.02,.082);
   }
   oval(head,hair,-.04,.207,.255,.089,.177,.061).rotation.z = -.41;
   part(head,new T.TorusGeometry(.052,.008,6,16,1.9), '#9b473d',0,-.098,.281).rotation.z = -2.52;
@@ -89,7 +92,7 @@ export function companion(parent, role) {
     oval(head,hair,0,-.28,-.178,.28,.35,.15);
     root.scale.setScalar(.78);
   }
-  return {root, body, head, arms, legs};
+  return {root, body, head, arms, legs, knees};
 }
 
 export function hillside(parent) {
@@ -115,11 +118,11 @@ export function glider(parent) {
   const hands = [];
   for (const side of [-1,1]) {
     for (let i=0;i<7;i++) {
-      const feather = oval(wings,i%2 ? '#344361' : '#172339',side*(2.04-i*.072),.53-i*.152,-.35,.15,1.29-i*.088,.055);
+      const feather = oval(wings,i%2 ? '#344361' : '#172339',side*(2.39-i*.072),.29-i*.152,-.35,.15,1.29-i*.088,.055);
       feather.rotation.z = -side*(1.04-i*.091);
       feather.rotation.y = side*.16;
     }
-    oval(wings,gold,side*2.09,.61,-.31,.038,1.37,.031).rotation.z = -side*1.04;
+    oval(wings,gold,side*2.44,.37,-.31,.038,1.37,.031).rotation.z = -side*1.04;
     const hand = group(wings);
     hands.push(hand);
     oval(hand,dark,side*.284,-.31,.62,.093,.098,.36).rotation.y = side*.29;

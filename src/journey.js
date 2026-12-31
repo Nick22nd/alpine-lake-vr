@@ -83,12 +83,14 @@ function shootingStar(parent,tailLength=13) {
   }),new T.MeshBasicMaterial({color:'#ffdf64',toneMapped:false}));
   star.rotation.x = -Math.PI/2;
   star.position.y = -.24;
-  node.add(star);
+  const surface = group(node);
+  surface.add(star);
   const core = star.clone();
   core.material = new T.MeshBasicMaterial({color:'#fff8bc',toneMapped:false});
   core.scale.set(.82,.82,1);
   core.position.y += .008;
-  node.add(core);
+  surface.add(core);
+  node.surface = surface;
   for (const side of [-1,0,1]) {
     const tail = new T.Mesh(new T.ConeGeometry(.34,tailLength,12),new T.MeshBasicMaterial({
       color:side ? '#ff9c21' : '#fff878', transparent:true, opacity:.65, depthWrite:false,
@@ -107,7 +109,7 @@ export function createJourney(scene, rig) {
   const fairy = hillside(scene);
   const animateCast = createCast({yoimiya:friend,paimon,spirit:{root:fairy}});
   const ride = shootingStar(scene);
-  const second = shootingStar(scene);
+  const second = shootingStar(scene,3.5);
   const {wings,hands} = glider(rig);
   const seat = shootingStar(scene,2.4);
   const caption = dialogue(rig);
@@ -178,53 +180,81 @@ export function createJourney(scene, rig) {
     wings.position.set(0,eye-.48,-1.72);
     wings.scale.setScalar(step(58,61));
     const detailed = !friend.body.visible;
-    const hold = detailed ? caught : 0;
-    for (const hand of hands) hand.rotation.x = .74*hold;
-    hands[0].position.set(-.08*hold,.56*hold,0);
-    hands[1].position.set(-.12*hold,.41*hold,0);
-    light.intensity = 1.4 + platform*(detailed ? .65 : 3);
+    const settle = Math.sin(Math.PI*step(64,67));
+    const drift = .028*Math.sin((t-65)*1.4) - .09*settle;
+    for (const [i,hand] of hands.entries()) {
+      hand.rotation.x = .63*caught;
+      hand.position.set((i ? .09 : -.14)*caught, (.40 + drift - i*.08)*caught,0);
+    }
+    light.intensity = 1.4 + platform*(detailed ? .65 : 1.1);
 
     const approach = step(17,20);
+    const point = step(2,4)-step(7,9);
+    const reach = step(17,20)-step(22,24);
+    const wave = step(40,43)-step(48,50);
+    const tumble = step(53,59)-caught;
+    const sway = Math.sin(t*1.8);
+    const roll = -.10*jump + .54*tumble + (1.39+.035*sway)*caught;
+    const yaw = (-.38 + 3.1*step(20,23) - 2.98*step(32,40))*(1-caught);
+    // Rotate about the pelvis. The camera keeps its real-world horizon.
+    const hip = detailed ? .81 : .57;
+    const seated = .73 + .045*sway;
+    const hipY = T.MathUtils.lerp(hip + .46*jump + .6*step(53,57), seated, platform);
+    friend.root.rotation.set(0,yaw,roll,'YXZ');
     friend.root.position.set(
-      1.05 - .26*approach + .13*rise - .42*caught,
-      y + .46*jump + .56*step(53,57) - .47*caught,
-      z - 2.88 + .83*approach - .28*rise - 2.18*step(51,57) + 2.85*caught);
-    friend.root.rotation.y = -.38 + 3.1*step(20,23) - 2.78*step(33,40) + .19*caught;
-    friend.root.rotation.z = -.1*jump - .49*step(54,60) + 1.42*caught;
-    friend.root.position.y += (.54 + eye - 1.63)*caught;
-    friend.head.rotation.y = .32*Math.sin(t*.75) * (step(36,40)-step(49,52)) + .42*(step(68,72)-step(79,83));
-    friend.head.rotation.x = -.26*step(2,7) + .29*step(7,10) - .25*step(67,74);
-    friend.arms[0].rotation.x = -1.24*step(17,20)*(1-step(22,24));
-    friend.arms[0].rotation.z = -.24 - 1.32*step(41,44)*(1-step(48,50)) - .92*(fall-caught);
-    friend.arms[1].rotation.z = .29 + 1.73*step(2,4)*(1-step(7,9)) + .86*(fall-caught);
-    for (const leg of friend.legs) leg.rotation.x = -1.15*platform;
-    friend.root.position.y -= .28*platform;
-
-    seat.visible = detailed && platform > .01;
-    seat.scale.setScalar(.46*platform);
-    seat.position.copy(friend.root.position);
-    seat.position.y += .96;
-    // Keep the gap between star points beneath her knees as she turns.
-    seat.rotation.y = friend.root.rotation.y + Math.PI/4;
-    seat.position.x -= .17*Math.sin(friend.root.rotation.y);
-    seat.position.z -= .17*Math.cos(friend.root.rotation.y);
-
-    // Avin stands up on the ledge, then draws alongside on her own star.
-    const stand = step(13,17), launch = step(22,33);
-    const run = step(18,22);
-    child.root.position.set(-1.39 - 1.24*launch + .8*step(65,75),
-      -.1*(1-stand) + (y+.53)*launch + Math.sin(run*Math.PI)*.34,
-      -2.85 - 1.2*run + (z+.27)*launch);
-    child.root.rotation.y = .34 + 2.44*run - 2.19*launch;
-    child.legs.forEach((leg,i) => {
-      leg.rotation.x = -1.25*(1-stand) + Math.sin(run*16 + i*Math.PI)*.73*Math.sin(run*Math.PI);
+      (1.05-.26*approach+.13*rise)*(1-caught) + hip*Math.sin(roll)*Math.cos(yaw),
+      y + T.MathUtils.lerp(hipY,eye-.37+drift,caught) - hip*Math.cos(roll),
+      z - 2.88 + .83*approach - .28*rise - 2.18*step(51,57) + 2.92*caught - hip*Math.sin(roll)*Math.sin(yaw));
+    friend.head.rotation.y = .24*point - .52*(step(34,39)-step(46,51)) + .26*(step(69,74)-step(84,88));
+    friend.head.rotation.x = -.32*point + .09*reach - .19*caught + .05*sway;
+    friend.head.rotation.z = -.42*caught+.055*sway;
+    friend.arms[0].rotation.x = -1.27*reach - .56*wave - .75*caught + .19*platform;
+    friend.arms[1].rotation.x = -.55*point - .4*caught + .24*platform;
+    friend.arms[0].rotation.z = -.2 - (.78+.21*Math.sin(5*t))*wave - .74*tumble + .31*caught;
+    friend.arms[1].rotation.z = .24 + 1.64*point + .94*tumble - .32*caught;
+    friend.legs.forEach((leg,i)=>{
+      const swing = Math.sin(t*2.6+i*Math.PI);
+      leg.rotation.x = -1.48*platform - .67*caught - .32*i*tumble;
+      leg.rotation.z = .13*caught;
+      friend.knees[i].rotation.set((1.34+.21*swing)*platform+.73*caught+.59*i*tumble,0,-.58*caught);
     });
-    child.arms[1].rotation.z = .36 + 1.7*step(34,37)*(1-step(42,45));
+
+    // Both versions sit on the edge, with the star clear of the calves.
+    const seatSize = step(22,24)-step(54,56);
+    seat.visible = seatSize > .01;
+    seat.scale.setScalar(.44*seatSize);
+    seat.surface.rotation.y = yaw + Math.PI/4;
+    seat.position.set(friend.root.position.x-.22*Math.sin(yaw),y+seated-.09-.72*(1-platform),
+      friend.root.position.z-.22*Math.cos(yaw));
+
+    // Avin reaches for her friend, pushes off and sits down on her star.
+    const stand = step(13,17), launch = step(21,25);
+    const run = step(18,22), stride = Math.sin(run*16)*Math.sin(run*Math.PI);
+    const sit = step(22,25);
+    const hello = step(34,37)-step(41,44);
+    const look = step(9,12)-step(16,19);
+    const bob = .06*Math.sin(t*1.9);
+    const childYaw = .34 + 2.44*run - 2.19*step(23,32);
+    const childX = -1.39 - 1.06*step(21,31) + .19*caught;
+    const childZ = z-2.85-1.2*run+.59*launch;
+    const childY = y-.1*(1-stand)+(.48+bob+.62*caught)*sit + .36*Math.sin(launch*Math.PI);
+    child.root.position.set(childX,childY,childZ);
+    child.root.rotation.set(.19*Math.sin(stand*Math.PI)+.07*sit,childYaw,.06*sway*sit,'YXZ');
+    child.head.rotation.set(-.18+.21*look-.13*hello+.055*Math.sin(3*t),.65*look-.35*hello,.09*sway);
+    child.legs.forEach((leg,i) => {
+      const swing = Math.sin(3*t+i*Math.PI);
+      leg.rotation.x = -1.42*(1-stand+sit) + (i ? 1 : -1)*.76*stride;
+      child.knees[i].rotation.x = 1.34*(1-stand)+(1.33+.31*swing)*sit+.55*Math.abs(stride);
+      child.arms[i].rotation.x = -.65*(1-stand)+(i ? -.65 : .65)*stride+.24*sit-(i ? .61*look+.44*hello : 0);
+    });
+    child.arms[0].rotation.z = -.23-.29*launch-.11*sway*sit;
+    child.arms[1].rotation.z = .26 + 1.21*look + (1.85+.38*Math.sin(t*6))*hello+.21*sit;
     second.visible = t > 21;
-    second.scale.setScalar(.69*step(21,23));
-    second.position.copy(child.root.position);
-    fairy.position.copy(child.root.position).add(new T.Vector3(.57,1.03+.07*Math.sin(t*3),.27));
-    paimon.root.position.set(1.98 + .28*Math.cos(t*.47),y+1.31+.15*Math.sin(t*1.6),z-3.63);
+    second.scale.setScalar(.46*launch);
+    second.surface.rotation.y = childYaw + Math.PI/4;
+    second.position.set(childX-.27*Math.sin(childYaw),childY+.37*sit,childZ-.27*Math.cos(childYaw));
+    fairy.position.copy(child.root.position).add(new T.Vector3(.87,1.03+.07*Math.sin(t*3),.05));
+    paimon.root.position.set(2.28 + .19*Math.cos(t*.47),y+1.31+.15*Math.sin(t*1.6),z-3.63);
     paimon.root.rotation.y = -.53;
     paimon.arms[0].rotation.z = -.84;
     paimon.arms[1].rotation.z = .84;
