@@ -1,3 +1,4 @@
+import { createCast } from './cast.js';
 import { createScore } from './score.js';
 import * as T from 'three';
 import { companion, glider, group, hillside } from './companions.js';
@@ -68,7 +69,7 @@ function dialogue(rig) {
   };
 }
 
-function shootingStar(parent) {
+function shootingStar(parent,tailLength=13) {
   const node = group(parent);
   const shape = new T.Shape();
   for (let i=0;i<8;i++) {
@@ -89,11 +90,11 @@ function shootingStar(parent) {
   core.position.y += .008;
   node.add(core);
   for (const side of [-1,0,1]) {
-    const tail = new T.Mesh(new T.ConeGeometry(.34,13,12),new T.MeshBasicMaterial({
+    const tail = new T.Mesh(new T.ConeGeometry(.34,tailLength,12),new T.MeshBasicMaterial({
       color:side ? '#ff9c21' : '#fff878', transparent:true, opacity:.65, depthWrite:false,
     }));
     tail.rotation.x = Math.PI/2;
-    tail.position.set(side*.38,-.21,6.6);
+    tail.position.set(side*.38,-.21,tailLength/2+.1);
     node.add(tail);
   }
   return node;
@@ -104,9 +105,11 @@ export function createJourney(scene, rig) {
   const child = companion(scene,'avin');
   const paimon = companion(scene,'paimon');
   const fairy = hillside(scene);
+  const animateCast = createCast({yoimiya:friend,paimon,spirit:{root:fairy}});
   const ride = shootingStar(scene);
   const second = shootingStar(scene);
-  const wings = glider(rig);
+  const {wings,hands} = glider(rig);
+  const seat = shootingStar(scene,2.4);
   const caption = dialogue(rig);
   const score = createScore();
   const light = new T.PointLight('#ffae44',4,6);
@@ -174,7 +177,12 @@ export function createJourney(scene, rig) {
     wings.visible = t >= 58;
     wings.position.set(0,eye-.48,-1.72);
     wings.scale.setScalar(step(58,61));
-    light.intensity = 1.4 + platform*3;
+    const detailed = !friend.body.visible;
+    const hold = detailed ? caught : 0;
+    for (const hand of hands) hand.rotation.x = .74*hold;
+    hands[0].position.set(-.08*hold,.56*hold,0);
+    hands[1].position.set(-.12*hold,.41*hold,0);
+    light.intensity = 1.4 + platform*(detailed ? .65 : 3);
 
     const approach = step(17,20);
     friend.root.position.set(
@@ -191,6 +199,11 @@ export function createJourney(scene, rig) {
     friend.arms[1].rotation.z = .29 + 1.73*step(2,4)*(1-step(7,9)) + .86*(fall-caught);
     for (const leg of friend.legs) leg.rotation.x = -1.15*platform;
     friend.root.position.y -= .28*platform;
+
+    seat.visible = detailed && platform > .01;
+    seat.scale.setScalar(.46*platform);
+    seat.position.copy(friend.root.position);
+    seat.position.y += .99;
 
     // Avin stands up on the ledge, then draws alongside on her own star.
     const stand = step(13,17), launch = step(22,33);
@@ -211,8 +224,10 @@ export function createJourney(scene, rig) {
     paimon.root.rotation.y = -.53;
     paimon.arms[0].rotation.z = -.84;
     paimon.arms[1].rotation.z = .84;
+    const line = lines.findLast(line => t >= line[0]);
+    animateCast(t,t-line[0] < 3.6 ? line[1] : "");
     caption(!running && inVR ? (t >= duration ? endLine : pauseLine)
-      : lines.findLast(line => t >= line[0]),eye,inVR);
+      : line,eye,inVR);
     return t;
   }
   function toggleEnd() {

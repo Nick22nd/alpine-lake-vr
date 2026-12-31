@@ -15,7 +15,7 @@ export async function openViewer() {
       <div id="viewport"></div>
       <aside>
         <label>人物<select id="models"><option value="">选择模型包</option></select></label>
-        <p id="details" role="status">选择含 PMX 和贴图的 ZIP。文件仅在此设备上读取。</p>
+        <p id="details" role="status">选择 PMX 人物或兰那摩 FBX 的 ZIP。文件仅在此设备上读取。</p>
         <label>表情<select id="faces"></select></label>
         <div class="tools">
           <button id="front">全身</button><button id="portrait">面部</button>
@@ -63,7 +63,7 @@ export async function openViewer() {
   function frame(close = false) {
     const target = new T.Vector3(0,height*(close ? .87 : .5),stage.position.z);
     if (close && current) {
-      const head = current.skeleton.bones.find(bone => /^(頭|head)$/i.test(bone.name));
+      const head = current.skeleton?.bones.find(bone => /^(頭|head)$/i.test(bone.name));
       if (head) head.getWorldPosition(target).y += height * .045;
     }
     const distance = height * (close ? .58 : 2.18) / Math.min(1,preview.aspect);
@@ -83,6 +83,9 @@ export async function openViewer() {
   resize();
   function enable(ready) {
     for (const control of page.querySelectorAll('.tools button, #faces')) control.disabled = !ready;
+    find('#bones').disabled = !ready || !skeleton;
+    faces.disabled = !ready || !current?.morphTargetInfluences?.length;
+    find('#portrait').disabled = !ready || !skeleton;
     xr.disabled = !ready || !supported;
   }
   enable(false);
@@ -133,8 +136,8 @@ export async function openViewer() {
       const result = await loadCharacter(file);
       if (ticket !== request) return disposeCharacter(result.mesh);
       if (current) {
-        skeleton.removeFromParent();
-        skeleton.dispose();
+        skeleton?.removeFromParent();
+        skeleton?.dispose();
         disposeCharacter(current);
       }
       current = result.mesh;
@@ -142,19 +145,21 @@ export async function openViewer() {
       height = result.name.includes('派蒙') ? .87 : 1.6;
       const scale = height / (box.max.y-box.min.y);
       current.scale.setScalar(scale);
-      current.position.y = -box.min.y * scale;
+      current.position.set(-(box.max.x+box.min.x)*scale/2,-box.min.y*scale,-(box.max.z+box.min.z)*scale/2);
       stage.rotation.y = 0;
       stage.add(current);
       stage.updateMatrixWorld(true);
-      skeleton = new T.SkeletonHelper(current);
-      skeleton.material.depthTest = false;
-      skeleton.renderOrder = 10;
-      skeleton.visible = find('#bones').ariaPressed === 'true';
-      scene.add(skeleton);
+      skeleton = current.skeleton ? new T.SkeletonHelper(current) : null;
+      if (skeleton) {
+        skeleton.material.depthTest = false;
+        skeleton.renderOrder = 10;
+        skeleton.visible = find('#bones').ariaPressed === 'true';
+        scene.add(skeleton);
+      }
       const expressions = Object.entries(current.morphTargetDictionary ?? {});
       faces.replaceChildren(new Option('默认',''));
       for (const [name,index] of expressions) faces.add(new Option(name,index));
-      details.textContent = result.name + ' · ' + current.skeleton.bones.length + ' 根骨骼 · ' + expressions.length + ' 个形变'
+      details.textContent = result.name + ' · ' + (current.skeleton?.bones.length ?? 0) + ' 根骨骼 · ' + expressions.length + ' 个形变'
         + (result.missing ? ' · 缺失贴图 ' + result.missing : '');
       models.selectedOptions[0].textContent = result.name;
       frame();
@@ -162,7 +167,7 @@ export async function openViewer() {
     } catch (error) {
       if (ticket !== request) return;
       console.error(error);
-      details.textContent = '无法读取该 ZIP。请确认其中有 PMX 人物和贴图。';
+      details.textContent = '无法读取该 ZIP。请确认其中有人物和贴图。';
       enable(!!current);
     }
   }
@@ -196,6 +201,3 @@ export async function openViewer() {
     if (!files.length) addFiles(local);
   }
 }
-
-
-

@@ -3,10 +3,10 @@ import { createReadStream, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
-// Only expose the three local archives to same-origin loopback development requests.
+// Only expose the local archives to same-origin loopback development requests.
 function localModels(server) {
   const folder = fileURLToPath(new URL('../YoimiyaChapter2/', import.meta.url));
-  const names = ['宵宫','派蒙','琳妮特'];
+  const names = ['宵宫','派蒙','琳妮特','兰那摩'];
   server.middlewares.use('/local-models', (req,res) => {
     if (!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
         || !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host)
@@ -27,7 +27,7 @@ function localModels(server) {
       createReadStream(join(folder,'starflight-local.m4a')).on('error',()=>res.destroy()).pipe(res);
       return;
     }
-    const file = /^\/[0-2]$/.test(req.url) && available[Number(req.url.slice(1))];
+    const file = /^\/[0-3]$/.test(req.url) && available[Number(req.url.slice(1))];
     if (!file) return res.writeHead(404).end();
     res.setHeader('Content-Type','application/zip');
     res.setHeader('Cache-Control','no-store');
@@ -38,4 +38,3 @@ function localModels(server) {
 export default defineConfig({
   plugins:[{name:'local-pmx', apply:'serve', configureServer:localModels}],
 });
-

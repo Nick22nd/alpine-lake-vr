@@ -217,3 +217,8 @@ select {
   #gallery nav div { font-size: 14px; }
   #gallery nav button { padding: 8px 10px; }
 }
+.cast-button { pointer-events: auto; margin-top: 10px; background: #091124bf; border-radius: 25px; }
+.playing .cast-button { display: none; }
+.cast-dialog .role-list { display: grid; gap: 12px; }
+.cast-dialog input { accent-color: #ffdc83; margin-right: 10px; }
+.cast-dialog button + button { margin-left: 8px; }

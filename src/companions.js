@@ -83,7 +83,8 @@ export function companion(parent, role) {
   } else if (paimon) {
     hoop(head,'#ffaf87',0,.555,0,.31,.026).rotation.x = Math.PI/2;
     oval(body,'#23345d',0,.413,0,.24,.071,.176);
-    root.scale.setScalar(.46);
+    body.scale.setScalar(.46);
+    body.position.y *= .46;
   } else {
     oval(head,hair,0,-.28,-.178,.28,.35,.15);
     root.scale.setScalar(.78);
@@ -111,6 +112,7 @@ export function hillside(parent) {
 
 export function glider(parent) {
   const wings = group(parent);
+  const hands = [];
   for (const side of [-1,1]) {
     for (let i=0;i<7;i++) {
       const feather = oval(wings,i%2 ? '#344361' : '#172339',side*(2.04-i*.072),.53-i*.152,-.35,.15,1.29-i*.088,.055);
@@ -118,10 +120,11 @@ export function glider(parent) {
       feather.rotation.y = side*.16;
     }
     oval(wings,gold,side*2.09,.61,-.31,.038,1.37,.031).rotation.z = -side*1.04;
-    oval(wings,dark,side*.284,-.31,.62,.093,.098,.36).rotation.y = side*.29;
-    oval(wings,gold,side*.244,-.31,.48,.105,.102,.035);
-    oval(wings,skin,side*.185,-.31,.342,.092,.079,.129);
+    const hand = group(wings);
+    hands.push(hand);
+    oval(hand,dark,side*.284,-.31,.62,.093,.098,.36).rotation.y = side*.29;
+    oval(hand,gold,side*.244,-.31,.48,.105,.102,.035);
+    oval(hand,skin,side*.185,-.31,.342,.092,.079,.129);
   }
-  return wings;
+  return {wings,hands};
 }
-
